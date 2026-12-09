@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Security Auditor</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0b1120;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 35px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            border-bottom: 1px solid #334155;
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            color: #60a5fa;
+            margin-bottom: 8px;
+        }
+
+        h2 {
+            font-size: 19px;
+            margin-top: 0;
+        }
+
+        .muted {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .card, .section {
+            background: #151e2f;
+            border: 1px solid #263348;
+            border-radius: 12px;
+            padding: 22px;
+        }
+
+        .card h3 {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-top: 0;
+        }
+
+        .value {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+
+        .PASS {
+            color: #4ade80;
+        }
+
+        .FAIL {
+            color: #f87171;
+        }
+
+        .WARN, .REVIEW {
+            color: #fbbf24;
+        }
+
+        .INFO {
+            color: #60a5fa;
+        }
+
+        .SKIP, .UNKNOWN {
+            color: #94a3b8;
+        }
+
+        .status {
+            font-weight: bold;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #263348;
+        }
+
+        th {
+            color: #94a3b8;
+        }
+
+        tr:hover {
+            background: #1e293b;
+        }
+
+        summary {
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        details table {
+            margin-top: 20px;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            padding: 20px;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <h1>System Security Auditor</h1>
+        <p class="muted">Windows Security Assessment</p>
+        <p class="muted">Generated: {{ generated_at }}</p>
+    </header>
+
+    <div class="dashboard">
+
+        <div class="card">
+            <h3>Firewall Profiles Enabled</h3>
+            <div class="value INFO">
+                {{ firewall_passed }}/{{ firewall | length }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Antivirus Health</h3>
+            <div class="value {{ antivirus_status }}">
+                {{ antivirus_status }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>TCP Listening Sockets</h3>
+            <div class="value INFO">{{ network | length }}</div>
+        </div>
+
+        <div class="card">
+            <h3>Local User Accounts</h3>
+            <div class="value INFO">{{ users.total_users }}</div>
+        </div>
+
+    </div>
+
+        <section class="section">
+        <h2>Security Findings &amp; Recommendations</h2>
+
+        <div class="dashboard">
+
+            <div class="card">
+                <h3>High Severity</h3>
+                <div class="value FAIL">
+                    {{ recommendations | selectattr("severity", "equalto", "High") | list | length }}
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Medium Severity</h3>
+                <div class="value WARN">
+                    {{ recommendations | selectattr("severity", "equalto", "Medium") | list | length }}
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Needs Review</h3>
+                <div class="value INFO">
+                    {{ recommendations | selectattr("severity", "in", ["Unrated", "Unknown"]) | list | length }}
+                </div>
+            </div>
+
+        </div>
+
+        {% if recommendations %}
+        <table>
+            <tr>
+                <th>Category</th>
+                <th>Severity</th>
+                <th>Finding</th>
+                <th>Recommended Action</th>
+            </tr>
+
+            {% for item in recommendations %}
+            <tr>
+                <td>{{ item.category }}</td>
+
+                <td class="status
+                    {% if item.severity == 'High' %}FAIL
+                    {% elif item.severity == 'Medium' %}WARN
+                    {% else %}INFO{% endif %}">
+                    {{ item.severity }}
+                </td>
+
+                <td>{{ item.finding }}</td>
+                <td>{{ item.recommendation }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+        {% else %}
+        <p class="PASS">
+            No issues identified by the current security checks.
+        </p>
+        {% endif %}
+
+      </section>
+
+    <section class="section">
+        <h2>System Information</h2>
+
+        <table>
+            {% for key, value in system_info.items() %}
+            <tr>
+                <td>{{ key }}</td>
+                <td>{{ value }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section class="section">
+        <h2>Firewall Security</h2>
+
+        <table>
+            <tr>
+                <th>Profile</th>
+                <th>Enabled</th>
+                <th>Status</th>
+                <th>Severity</th>
+            </tr>
+
+            {% for item in firewall %}
+            <tr>
+                <td>{{ item.profile }}</td>
+                <td>{{ item.enabled }}</td>
+                <td class="status {{ item.status }}">
+                    {{ item.status }}
+                </td>
+                <td>{{ item.severity }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section class="section">
+        <h2>Antivirus Protection</h2>
+
+        <table>
+            <tr>
+                <th>Security Check</th>
+                <th>Status</th>
+                <th>Severity</th>
+            </tr>
+
+            {% for item in antivirus %}
+            <tr>
+                <td>{{ item.name }}</td>
+                <td class="status {{ item.status }}">
+                    {{ item.status }}
+                </td>
+                <td>{{ item.severity }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section class="section">
+        <h2>User Security</h2>
+
+        <table>
+            <tr>
+                <td>Total local users</td>
+                <td>{{ users.total_users }}</td>
+            </tr>
+            <tr>
+                <td>Active users</td>
+                <td>{{ users.active_users }}</td>
+            </tr>
+            <tr>
+                <td>Disabled users</td>
+                <td>{{ users.disabled_users }}</td>
+            </tr>
+            <tr>
+                <td>Administrator group members</td>
+                <td>{{ users.administrator_count }}</td>
+            </tr>
+
+            {% for item in users.findings %}
+            <tr>
+                <td>{{ item.name }}</td>
+                <td class="status {{ item.status }}">
+                    {{ item.status }}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section class="section">
+        <details>
+            <summary>
+                Network Details ({{ network | length }} sockets)
+            </summary>
+
+            <p class="muted">
+                Listening sockets do not necessarily represent
+                vulnerabilities or internet-accessible services.
+            </p>
+
+            <table>
+                <tr>
+                    <th>Port</th>
+                    <th>IP Address</th>
+                    <th>Process</th>
+                    <th>PID</th>
+                    <th>Exposure</th>
+                    <th>Status</th>
+                </tr>
+
+                {% for item in network %}
+                <tr>
+                    <td>{{ item.port }}</td>
+                    <td>{{ item.ip }}</td>
+                    <td>{{ item.process }}</td>
+                    <td>{{ item.pid }}</td>
+                    <td>{{ item.exposure }}</td>
+                    <td class="status {{ item.status }}">
+                        {{ item.status }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </details>
+    </section>
+
+    <footer>
+        System Security Auditor | Local Security Report
+        <br>
+        This assessment does not guarantee complete system security.
+    </footer>
+
+</div>
+</body>
+</html>
